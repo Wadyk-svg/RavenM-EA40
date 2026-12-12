@@ -154,9 +154,9 @@ namespace RavenM
         {
             GUI.Label(new Rect(10, Screen.height - 20, 400, 40), $"RavenM ID: {BuildGUID}");
 
-            if (GameManager.instance != null && GameManager.instance.buildNumber != EXPECTED_BUILD_NUMBER) 
+            if (GameManager.instance != null && GameManager.instance.buildNumber < EXPECTED_BUILD_NUMBER) 
             {
-                GUI.Label(new Rect(10, Screen.height - 60, 300, 40), $"<color=red>RavenM is not compatible with this version of the game. Expected EA{EXPECTED_BUILD_NUMBER}, got EA{GameManager.instance.buildNumber}.</color>");
+                GUI.Label(new Rect(10, Screen.height - 60, 300, 40), $"<color=red>RavenM requires EA{EXPECTED_BUILD_NUMBER}+, got EA{GameManager.instance.buildNumber}.</color>");
             }
             if (!SteamManager.Initialized)
             {
