@@ -718,11 +718,47 @@ namespace RavenM
             obj.GetType().GetProperty(propName, BindingFlags.Instance | BindingFlags.Public).SetValue(obj, val);
         }
 
+        private static MapEntryData FindMatchingMap(string sceneName, string displayName, string modIdStr)
+        {
+            ulong.TryParse(modIdStr, out ulong modId);
+            var allMaps = ModManager.AllAvailableMaps().ToList();
+
+            if (modId != 0)
+            {
+                var modMatch = allMaps.FirstOrDefault(m =>
+                    m.sourceMod != null && m.sourceMod.workshopItemId.m_PublishedFileId == modId &&
+                    ((!string.IsNullOrEmpty(displayName) && m.metaData.displayName == displayName) || m.sceneName == sceneName));
+                if (modMatch != null)
+                    return modMatch;
+            }
+
+            if (!string.IsNullOrEmpty(displayName))
+            {
+                var exactMatch = allMaps.FirstOrDefault(m => m.sceneName == sceneName && m.metaData.displayName == displayName);
+                if (exactMatch != null)
+                    return exactMatch;
+            }
+
+            if (!string.IsNullOrEmpty(sceneName))
+            {
+                var sceneMatch = allMaps.FirstOrDefault(m => m.sceneName == sceneName);
+                if (sceneMatch != null)
+                    return sceneMatch;
+
+                return GameManager.ResolveMapByName(sceneName, null);
+            }
+
+            return null;
+        }
+
         private void StartAsClient()
         {
             ReadyToPlay = true;
             //No initial bots! Many errors otherwise!
             var menu = InstantActionConfigMenu.instance;
+            var targetMap = FindMatchingMap(GetLobbyDataValue("loadedLevelScene"), GetLobbyDataValue("customMap"), GetLobbyDataValue("customMapMod"));
+            if (targetMap != null)
+                menu.SelectMap(targetMap);
             SetObjProp(GetMenuField<object>(menu, "botAmountEagleIF"), "text", "0");
             SetObjProp(GetMenuField<object>(menu, "botAmountRavenIF"), "text", "0");
             menu.StartGame();
@@ -954,15 +990,12 @@ namespace RavenM
                 SetLobbyDataDedup("respawnTime", GetObjProp<string>(respawnTimeIF, "text"));
                 SetLobbyDataDedup("gameLength", GetObjProp<int>(gameLengthDD, "value").ToString());
                 SetLobbyDataDedup("loadedLevelScene", selectedMap != null ? selectedMap.sceneName : string.Empty);
+                SetLobbyDataDedup("customMap", selectedMap != null ? selectedMap.metaData.displayName : string.Empty);
+                SetLobbyDataDedup("customMapMod", selectedMap != null && selectedMap.sourceMod != null ? selectedMap.sourceMod.workshopItemId.ToString() : "0");
                 // For SpecOps.
                 if (menu.selectedGameMode != null && menu.selectedGameMode.legacyType == GameModeType.SpecOps)
                 {
                     SetLobbyDataDedup("team", GetObjProp<int>(playerTeamDD, "value").ToString());
-                }
-
-                if (selectedMap != null && selectedMap.isCustomMap)
-                {
-                    SetLobbyDataDedup("customMap", selectedMap.metaData.displayName);
                 }
 
                 for (int i = 0; i < 2; i++)
@@ -1072,14 +1105,13 @@ namespace RavenM
                 if (instance.LoadedServerMods)
                 {
                     string sceneName = GetLobbyDataValue("loadedLevelScene");
-                    if (!string.IsNullOrEmpty(sceneName) && (selectedMap == null || selectedMap.sceneName != sceneName))
+                    string mapDisplayName = GetLobbyDataValue("customMap");
+                    string mapModId = GetLobbyDataValue("customMapMod");
+                    var mapEntry = FindMatchingMap(sceneName, mapDisplayName, mapModId);
+                    if (mapEntry != null && selectedMap != mapEntry)
                     {
-                        var mapEntry = GameManager.ResolveMapByName(sceneName, null);
-                        if (mapEntry != null)
-                        {
-                            menu.SelectMap(mapEntry);
-                            doubleCheck = true;
-                        }
+                        menu.SelectMap(mapEntry);
+                        doubleCheck = true;
                     }
                 }
 
