@@ -1038,6 +1038,9 @@ namespace RavenM
                 return;
             }
 
+            if (C2SConnection == HSteamNetConnection.Invalid)
+                return;
+
             // This is safe. We are only pinning the array.
             unsafe
             {
@@ -1314,9 +1317,11 @@ namespace RavenM
                 using MemoryStream compressedStream = new MemoryStream(packet.data);
                 using DeflateStream decompressStream = new DeflateStream(compressedStream, CompressionMode.Decompress);
                 using var dataStream = new ProtocolReader(decompressStream);
-                switch (packet.Id)
+                try
                 {
-                    case PacketType.ActorUpdate:
+                    switch (packet.Id)
+                    {
+                        case PacketType.ActorUpdate:
                                 {
                                     var bulkActorPacket = dataStream.ReadBulkActorUpdate();
 
@@ -2328,7 +2333,9 @@ namespace RavenM
                                             var destructible = destructibles[i];
 
                                             if (!destructible.isDead && destructiblePacket.States[i])
-                                                destructible.Shatter(null);
+                                            {
+                                                try { typeof(Destructible).GetMethod("Die", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(destructible, new object[] { DamageInfo.Default }); } catch { }
+                                            }
                                         }
                                     }
                                 }
@@ -2343,7 +2350,7 @@ namespace RavenM
                                     if (destructible == null || destructible.isDead)
                                         break;
 
-                                    destructible.Shatter(null);
+                                    try { typeof(Destructible).GetMethod("Die", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(destructible, new object[] { DamageInfo.Default }); } catch { }
                                 }
                                 break;
                             case PacketType.ChatCommand:
@@ -2465,6 +2472,11 @@ namespace RavenM
                                 RSPatch.RSPatch.FixedUpdate(packet, dataStream);
                                 break;
                         }
+                }
+                catch (Exception e)
+                {
+                    Plugin.logger.LogWarning($"Error processing packet {packet.Id}: {e.Message}");
+                }
                     }
         }
 

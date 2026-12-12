@@ -109,16 +109,18 @@ namespace RavenM
             Plugin.logger.LogInfo($"Ignore list: {ignore.Length}");
 
             var map = GameManager.instance.lastMapEntry;
+            string mapName = map != null && !string.IsNullOrEmpty(map.metaData.displayName) ? map.metaData.displayName : (map?.sceneName ?? "Official");
+            ulong mapHash = (ulong)mapName.GetHashCode();
 
             foreach (var vehicle in Resources.FindObjectsOfTypeAll<Vehicle>())
             {
                 if (!vehicle.TryGetComponent(out PrefabTag _) && !Array.Exists(ignore, x => x == vehicle))
                 {
-                    Plugin.logger.LogInfo($"Detected map vehicle with name: {vehicle.name}, and from map: {map.metaData.displayName}.");
+                    Plugin.logger.LogInfo($"Detected map vehicle with name: {vehicle.name}, and from map: {mapName}.");
 
                     var tag = vehicle.gameObject.AddComponent<PrefabTag>();
                     tag.NameHash = vehicle.name.GetHashCode();
-                    tag.Mod = (ulong)map.metaData.displayName.GetHashCode();
+                    tag.Mod = mapHash;
                     IngameNetManager.PrefabCache[new Tuple<int, ulong>(tag.NameHash, tag.Mod)] = vehicle.gameObject;
                 }
             }
@@ -127,11 +129,11 @@ namespace RavenM
             {
                 if (!projectile.TryGetComponent(out PrefabTag _))
                 {
-                    Plugin.logger.LogInfo($"Detected map projectile with name: {projectile.name}, and from map: {map.metaData.displayName}.");
+                    Plugin.logger.LogInfo($"Detected map projectile with name: {projectile.name}, and from map: {mapName}.");
 
                     var tag = projectile.gameObject.AddComponent<PrefabTag>();
                     tag.NameHash = projectile.name.GetHashCode();
-                    tag.Mod = (ulong)map.metaData.displayName.GetHashCode();
+                    tag.Mod = mapHash;
                     IngameNetManager.PrefabCache[new Tuple<int, ulong>(tag.NameHash, tag.Mod)] = projectile.gameObject;
                 }
             }
@@ -142,9 +144,9 @@ namespace RavenM
 
                 if (!prefab.TryGetComponent(out PrefabTag _))
                 {
-                    Plugin.logger.LogInfo($"Detected map destructible with name: {prefab.name}, and from map: {map.metaData.displayName}.");
+                    Plugin.logger.LogInfo($"Detected map destructible with name: {prefab.name}, and from map: {mapName}.");
 
-                    IngameNetManager.TagPrefab(prefab, (ulong)map.metaData.displayName.GetHashCode());
+                    IngameNetManager.TagPrefab(prefab, mapHash);
                 }
             }
 
@@ -179,7 +181,7 @@ namespace RavenM
                     && !WeaponManager.instance.allWeapons.Contains(triggerEquipWeapon.weaponEntry))
                 {
                     var entry = triggerEquipWeapon.weaponEntry;
-                    Plugin.logger.LogInfo($"Detected map weapon with name: {entry.name}, and from map: {map.metaData.displayName}.");
+                    Plugin.logger.LogInfo($"Detected map weapon with name: {entry.name}, and from map: {mapName}.");
                     IngameNetManager.instance.MapWeapons.Add(entry);
                 }
             }
@@ -1115,11 +1117,13 @@ namespace RavenM
 
                             if (isDefault)
                             {
-                                newPrefab = ActorManager.instance.defaultVehiclePrefabs[idx];
+                                if (idx >= 0 && idx < ActorManager.instance.defaultVehiclePrefabs.Length)
+                                    newPrefab = ActorManager.instance.defaultVehiclePrefabs[idx];
                             }
                             else
                             {    
-                                newPrefab = sortedModdedVehicles[idx];
+                                if (idx >= 0 && idx < sortedModdedVehicles.Count)
+                                    newPrefab = sortedModdedVehicles[idx];
                             }
                         }
 
@@ -1148,12 +1152,15 @@ namespace RavenM
 
                             if (isDefault)
                             {
-                                newPrefab = ActorManager.instance.defaultTurretPrefabs[idx];
+                                if (idx >= 0 && idx < ActorManager.instance.defaultTurretPrefabs.Length)
+                                    newPrefab = ActorManager.instance.defaultTurretPrefabs[idx];
                             }
                             else
                             {
                                 var moddedTurrets = ModManager.AllTurretPrefabs().ToList();
-                                newPrefab = moddedTurrets[idx];
+                                moddedTurrets.Sort((x, y) => x.name.CompareTo(y.name));
+                                if (idx >= 0 && idx < moddedTurrets.Count)
+                                    newPrefab = moddedTurrets[idx];
                             }
                         }
 
